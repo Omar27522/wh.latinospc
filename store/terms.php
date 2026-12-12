@@ -21,7 +21,7 @@ require __DIR__ . '/views/header.php';
     }
     .legal-container h1 {
         font-family: 'Inter', sans-serif;
-        color: var(--primary-dark);
+        color: var(--text-color);
         margin-bottom: 2rem;
         text-align: center;
     }
@@ -49,7 +49,7 @@ require __DIR__ . '/views/header.php';
         color: var(--text-color);
     }
     strong {
-        color: var(--primary-dark);
+        color: var(--text-color);
     }
 </style>
 

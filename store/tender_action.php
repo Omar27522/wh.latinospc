@@ -29,13 +29,23 @@ if (!Tender::isLoggedIn()) {
 $inventory = new Inventory($db);
 
 // 3. AJAX: Fetch warehouse stock for the tender drawer
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['action']) && $_GET['action'] === 'get_warehouse_items') {
-    header('Content-Type: application/json');
-    $sector = $_GET['sector'] ?? null;
-    $search = $_GET['search'] ?? null;
-    $items = $inventory->getWarehouseAvailableProducts($sector, $search);
-    echo json_encode(['success' => true, 'items' => array_values($items)]);
-    exit;
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['action'])) {
+    if ($_GET['action'] === 'get_warehouse_items') {
+        header('Content-Type: application/json');
+        $sector = $_GET['sector'] ?? null;
+        $search = $_GET['search'] ?? null;
+        $items = $inventory->getWarehouseAvailableProducts($sector, $search);
+        echo json_encode(['success' => true, 'items' => array_values($items)]);
+        exit;
+    }
+
+    if ($_GET['action'] === 'get_product_photos') {
+        header('Content-Type: application/json');
+        $id = (int)($_GET['id'] ?? 0);
+        $photos = $inventory->getProductPhotos($id);
+        echo json_encode(['success' => true, 'photos' => $photos]);
+        exit;
+    }
 }
 
 // 4. POST Actions: post_warehouse, unpost, add, edit, delete
@@ -85,6 +95,81 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
 
             case 'add':
                 $inventory->add($_POST, $file);
+                break;
+
+            case 'upload_product_photo':
+                if ($id > 0 && $file) {
+                    $tag = trim($_POST['tag'] ?? 'General') ?: 'General';
+                    $isPrimary = !empty($_POST['is_primary']) ? 1 : 0;
+                    $existing = $inventory->getProductPhotos($id);
+                    if (empty($existing)) {
+                        $isPrimary = 1;
+                    }
+                    $photo = $inventory->handleProductPhotoUpload($id, $file, $isPrimary, $tag);
+                    if ($isAjax || true) {
+                        header('Content-Type: application/json');
+                        echo json_encode([
+                            'success' => (bool)$photo,
+                            'photo' => $photo,
+                            'photos' => $inventory->getProductPhotos($id),
+                            'message' => 'Photo uploaded successfully!'
+                        ]);
+                        exit;
+                    }
+                } else {
+                    if ($isAjax || true) {
+                        header('Content-Type: application/json');
+                        http_response_code(400);
+                        echo json_encode(['success' => false, 'error' => 'No image file or product ID provided.']);
+                        exit;
+                    }
+                }
+                break;
+
+            case 'set_primary_photo':
+                $photoId = (int)($_POST['photo_id'] ?? 0);
+                if ($id > 0 && $photoId > 0) {
+                    $res = $inventory->setPrimaryPhoto($id, $photoId);
+                    if ($isAjax || true) {
+                        header('Content-Type: application/json');
+                        echo json_encode([
+                            'success' => $res,
+                            'photos' => $inventory->getProductPhotos($id),
+                            'message' => 'Primary photo updated!'
+                        ]);
+                        exit;
+                    }
+                } else {
+                    if ($isAjax || true) {
+                        header('Content-Type: application/json');
+                        http_response_code(400);
+                        echo json_encode(['success' => false, 'error' => 'Missing product ID or photo ID.']);
+                        exit;
+                    }
+                }
+                break;
+
+            case 'delete_product_photo':
+                $photoId = (int)($_POST['photo_id'] ?? 0);
+                if ($id > 0 && $photoId > 0) {
+                    $res = $inventory->deleteProductPhoto($id, $photoId);
+                    if ($isAjax || true) {
+                        header('Content-Type: application/json');
+                        echo json_encode([
+                            'success' => $res,
+                            'photos' => $inventory->getProductPhotos($id),
+                            'message' => 'Photo deleted.'
+                        ]);
+                        exit;
+                    }
+                } else {
+                    if ($isAjax || true) {
+                        header('Content-Type: application/json');
+                        http_response_code(400);
+                        echo json_encode(['success' => false, 'error' => 'Missing product ID or photo ID.']);
+                        exit;
+                    }
+                }
                 break;
 
             case 'edit':

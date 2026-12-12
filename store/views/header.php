@@ -27,11 +27,11 @@ $activeCategory = strtolower($activeCategory ?? '');
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     
-    <link rel="stylesheet" href="assets/css/theme.css">
-    <link rel="stylesheet" href="assets/css/store.css">
-    <link rel="stylesheet" href="assets/css/components.css">
+    <link rel="stylesheet" href="assets/css/theme.css?v=<?= filemtime(__DIR__ . '/../assets/css/theme.css') ?>">
+    <link rel="stylesheet" href="assets/css/store.css?v=<?= filemtime(__DIR__ . '/../assets/css/store.css') ?>">
+    <link rel="stylesheet" href="assets/css/components.css?v=<?= filemtime(__DIR__ . '/../assets/css/components.css') ?>">
     
-    <script src="assets/js/store.js"></script>
+    <script src="assets/js/store.js?v=<?= filemtime(__DIR__ . '/../assets/js/store.js') ?>"></script>
 </head>
 
 <body>
@@ -53,7 +53,7 @@ $activeCategory = strtolower($activeCategory ?? '');
             <a href='category.php?cat=desktops' class='<?= $activeCategory === 'desktops' ? 'active' : '' ?>'>Desktops</a>
             <a href='category.php?cat=servers' class='<?= $activeCategory === 'servers' ? 'active' : '' ?>'>Servers</a>
             <a href='category.php?cat=parts' class='<?= $activeCategory === 'parts' ? 'active' : '' ?>'>Parts</a>
-            <a href='cart.php' class='<?= $activeCategory === 'cart' ? 'active' : '' ?>'>🛒 Cart <span class='cart-pill'><?= $cartCount ?></span></a>
+            <a href='cart.php' id='navCartLink' onclick='openCartDrawer(event)' class='<?= $activeCategory === 'cart' ? 'active' : '' ?>' title='Open shopping cart'>🛒 Cart <span class='cart-pill' id='navCartCount'><?= $cartCount ?></span></a>
 
             <?php if (StoreAuth::isCustomer()): ?>
                 <?php $currUser = StoreAuth::current(); ?>

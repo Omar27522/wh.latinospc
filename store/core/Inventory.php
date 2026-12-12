@@ -19,7 +19,7 @@ class Inventory {
 
     /**
      * Self-healing database schema verification
-     * Guarantees is_posted column and index exist without manual migrations.
+     * Guarantees is_posted column, product_photos table, and indexes exist.
      */
     private function ensureSchema() {
         try {
@@ -30,6 +30,24 @@ class Inventory {
                 $this->db->exec("CREATE INDEX IF NOT EXISTS idx_inv_is_posted ON inventory(is_posted)");
                 $this->db->exec("UPDATE inventory SET is_posted = 1 WHERE user_owner = 'STORE'");
             }
+
+            // Create dedicated product_photos table for item-first photography
+            $this->db->exec("
+                CREATE TABLE IF NOT EXISTS product_photos (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    item_id INTEGER NOT NULL,
+                    original_filename TEXT NOT NULL,
+                    optimized_path TEXT NOT NULL,
+                    thumbnail_path TEXT NOT NULL,
+                    archive_path TEXT,
+                    is_primary INTEGER DEFAULT 1,
+                    tag TEXT DEFAULT 'General',
+                    sort_order INTEGER DEFAULT 0,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (item_id) REFERENCES inventory(id) ON DELETE CASCADE
+                )
+            ");
+            $this->db->exec("CREATE INDEX IF NOT EXISTS idx_product_photos_item ON product_photos(item_id, is_primary, sort_order)");
         } catch (Exception $e) {
             // Silently continue if database or table is not ready
         }
@@ -57,15 +75,21 @@ class Inventory {
                 i.is_posted,
                 i.updated_at,
                 i.created_at,
-                p.optimized_path as image,
-                p.thumbnail_path as thumb
+                COALESCE(pp.archive_path, lp.archive_path, pp.optimized_path, lp.optimized_path) as raw_image,
+                COALESCE(pp.optimized_path, lp.optimized_path) as image,
+                COALESCE(pp.thumbnail_path, lp.thumbnail_path) as thumb
             FROM inventory i
-            LEFT JOIN location_photos p ON i.location_code = p.location_code
+            LEFT JOIN (
+                SELECT item_id, optimized_path, thumbnail_path, archive_path
+                FROM product_photos 
+                WHERE is_primary = 1
+            ) pp ON i.id = pp.item_id
+            LEFT JOIN location_photos lp ON i.location_code = lp.location_code
             WHERE (i.is_posted = 1 OR i.user_owner = 'STORE')
         ";
 
         $params = [];
-        if (!empty($category)) {
+        if (!empty($category) && strtolower($category) !== 'all') {
             $sql .= " AND i.sector LIKE ?";
             $params[] = '%' . $category . '%';
         }
@@ -102,10 +126,15 @@ class Inventory {
                 i.is_posted,
                 i.updated_at,
                 i.created_at,
-                p.optimized_path as image,
-                p.thumbnail_path as thumb
+                COALESCE(pp.optimized_path, lp.optimized_path) as image,
+                COALESCE(pp.thumbnail_path, lp.thumbnail_path) as thumb
             FROM inventory i
-            LEFT JOIN location_photos p ON i.location_code = p.location_code
+            LEFT JOIN (
+                SELECT item_id, optimized_path, thumbnail_path 
+                FROM product_photos 
+                WHERE is_primary = 1
+            ) pp ON i.id = pp.item_id
+            LEFT JOIN location_photos lp ON i.location_code = lp.location_code
             WHERE (i.is_posted = 0 OR i.is_posted IS NULL)
               AND (i.user_owner != 'STORE' OR i.user_owner IS NULL)
               AND i.quantity > 0
@@ -188,18 +217,9 @@ class Inventory {
         $stmt = $this->db->prepare($sql);
         $res = $stmt->execute($params);
 
-        // If custom photo uploaded, isolate location code to prevent overwriting shared shelf photos
+        // If custom photo uploaded, attach directly to this product in product_photos
         if ($file && $file['error'] === UPLOAD_ERR_OK) {
-            $stmt = $this->db->prepare("SELECT location_code, sector FROM inventory WHERE id = ?");
-            $stmt->execute([(int)$id]);
-            $item = $stmt->fetch(PDO::FETCH_ASSOC);
-            if ($item) {
-                $storeLoc = 'STORE-WH-' . (int)$id;
-                $this->ensureLocationExists($storeLoc);
-                $updateLoc = $this->db->prepare("UPDATE inventory SET location_code = ? WHERE id = ?");
-                $updateLoc->execute([$storeLoc, (int)$id]);
-                $this->handlePhotoUpload($storeLoc, $item['sector'], $file);
-            }
+            $this->handleProductPhotoUpload((int)$id, $file, 1, 'Hero');
         }
 
         return $res;
@@ -232,8 +252,11 @@ class Inventory {
             VALUES ('STORE', ?, ?, ?, ?, ?, ?, ?, 1)
         ");
         $stmt->execute([$sector, $loc, $brand, $model, $specs, $qty, $price]);
+        $newId = (int)$this->db->lastInsertId();
 
-        $this->handlePhotoUpload($loc, $sector, $file);
+        if ($file && $file['error'] === UPLOAD_ERR_OK) {
+            $this->handleProductPhotoUpload($newId, $file, 1, 'Hero');
+        }
     }
 
     /**
@@ -272,7 +295,9 @@ class Inventory {
             $stmt->execute([$sector, $loc, $brand, $model, $specs, $price, $id]);
         }
 
-        $this->handlePhotoUpload($loc, $sector, $file);
+        if ($file && $file['error'] === UPLOAD_ERR_OK) {
+            $this->handleProductPhotoUpload((int)$id, $file, 1, 'Hero');
+        }
     }
 
     /**
@@ -284,11 +309,14 @@ class Inventory {
     }
 
     /**
-     * Delete product (only used for custom store items)
+     * Delete product (also cleans up associated product_photos)
      */
     public function delete($id) {
+        $stmtPhotos = $this->db->prepare("DELETE FROM product_photos WHERE item_id = ?");
+        $stmtPhotos->execute([(int)$id]);
+
         $stmt = $this->db->prepare("DELETE FROM inventory WHERE id = ?");
-        $stmt->execute([$id]);
+        $stmt->execute([(int)$id]);
     }
 
     /**
@@ -327,13 +355,109 @@ class Inventory {
     }
 
     /**
+     * Get all gallery photos for a specific product
+     */
+    public function getProductPhotos($id) {
+        try {
+            $stmt = $this->db->prepare("
+                SELECT id, original_filename, optimized_path, thumbnail_path, archive_path, is_primary, tag, sort_order, created_at 
+                FROM product_photos 
+                WHERE item_id = ? 
+                ORDER BY is_primary DESC, sort_order ASC, id ASC
+            ");
+            $stmt->execute([(int)$id]);
+            $photos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            foreach ($photos as &$photo) {
+                $photo['optimized_url'] = self::resolveImagePath($photo['optimized_path']);
+                $photo['thumbnail_url'] = self::resolveImagePath($photo['thumbnail_path']);
+                $rawResolved = !empty($photo['archive_path']) ? self::resolveImagePath($photo['archive_path']) : '';
+                $photo['zoom_url'] = (!empty($rawResolved) && $rawResolved !== 'images/placeholder.svg') ? $rawResolved : $photo['optimized_url'];
+                $photo['is_raw'] = (!empty($rawResolved) && $rawResolved !== 'images/placeholder.svg' && $rawResolved !== $photo['optimized_url']);
+            }
+
+            return $photos;
+        } catch (Exception $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Promote a photo to primary hero shot for a product
+     */
+    public function setPrimaryPhoto($itemId, $photoId) {
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare("UPDATE product_photos SET is_primary = 0 WHERE item_id = ?");
+            $stmt->execute([(int)$itemId]);
+
+            $stmt = $this->db->prepare("UPDATE product_photos SET is_primary = 1 WHERE id = ? AND item_id = ?");
+            $stmt->execute([(int)$photoId, (int)$itemId]);
+
+            $stmt = $this->db->prepare("UPDATE inventory SET updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+            $stmt->execute([(int)$itemId]);
+
+            $this->db->commit();
+            return true;
+        } catch (Exception $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Delete an individual photo from a product gallery
+     */
+    public function deleteProductPhoto($itemId, $photoId) {
+        $stmt = $this->db->prepare("SELECT is_primary, archive_path, optimized_path, thumbnail_path FROM product_photos WHERE id = ? AND item_id = ?");
+        $stmt->execute([(int)$photoId, (int)$itemId]);
+        $photo = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$photo) {
+            return false;
+        }
+
+        // Delete row
+        $stmt = $this->db->prepare("DELETE FROM product_photos WHERE id = ? AND item_id = ?");
+        $stmt->execute([(int)$photoId, (int)$itemId]);
+
+        // If deleted photo was primary, promote next available photo if any exists
+        if (!empty($photo['is_primary'])) {
+            $nextStmt = $this->db->prepare("SELECT id FROM product_photos WHERE item_id = ? ORDER BY sort_order ASC, id ASC LIMIT 1");
+            $nextStmt->execute([(int)$itemId]);
+            $nextId = $nextStmt->fetchColumn();
+            if ($nextId) {
+                $promoteStmt = $this->db->prepare("UPDATE product_photos SET is_primary = 1 WHERE id = ?");
+                $promoteStmt->execute([(int)$nextId]);
+            }
+        }
+
+        // Clean up file if strictly inside store/images/store
+        $storeBaseDir = realpath(__DIR__ . '/../images/store');
+        foreach (['archive_path', 'optimized_path', 'thumbnail_path'] as $key) {
+            if (!empty($photo[$key])) {
+                $fPath = realpath(__DIR__ . '/../' . ltrim(str_replace('\\', '/', $photo[$key]), '/'));
+                if ($fPath && $storeBaseDir && strpos($fPath, $storeBaseDir) === 0 && file_exists($fPath)) {
+                    @unlink($fPath);
+                }
+            }
+        }
+
+        $stmt = $this->db->prepare("UPDATE inventory SET updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+        $stmt->execute([(int)$itemId]);
+
+        return true;
+    }
+
+    /**
      * Format raw database records into standardized product models
      */
     private function formatProducts($items) {
         $products = [];
         foreach ($items as $item) {
-            $imagePath = self::resolveImagePath($item['image'] ?? '');
-            $thumbPath = self::resolveImagePath(!empty($item['thumb']) ? $item['thumb'] : ($item['image'] ?? ''));
+            $productPhotos = $this->getProductPhotos($item['id']);
+            $imagePath = !empty($productPhotos) ? $productPhotos[0]['optimized_url'] : self::resolveImagePath($item['image'] ?? '');
+            $thumbPath = !empty($productPhotos) ? $productPhotos[0]['thumbnail_url'] : self::resolveImagePath(!empty($item['thumb']) ? $item['thumb'] : ($item['image'] ?? ''));
 
             // Parse specs & details using intelligent parser
             $rawSpecs = $item['description'] ?: 'As-is warehouse item.';
@@ -363,6 +487,7 @@ class Inventory {
                 'is_posted' => (int)($item['is_posted'] ?? 0),
                 'image' => $imagePath,
                 'thumb' => $thumbPath,
+                'photos' => $productPhotos,
                 'category' => $item['category'] ?? '',
                 'last_update' => $lastUpdate
             ];
@@ -387,40 +512,43 @@ class Inventory {
     }
 
     /**
-     * Process image upload via StoreImageProcessor and register in location_photos
+     * Process image upload via StoreImageProcessor and register in product_photos table
      */
-    private function handlePhotoUpload($loc, $sector, $file) {
-        if ($file && $file['error'] === UPLOAD_ERR_OK) {
-            $result = StoreImageProcessor::processUpload($file);
-            if (!empty($result['success'])) {
-                $rawPath = $result['raw'];
-                $optPath = $result['opt'];
-                $thumbPath = $result['thumb'];
-
-                // Ensure location exists in locations table to satisfy foreign key constraint
-                $this->ensureLocationExists($loc);
-
-                $stmt = $this->db->prepare("SELECT id FROM location_photos WHERE location_code = ?");
-                $stmt->execute([$loc]);
-                $photoId = $stmt->fetchColumn();
-
-                if ($photoId) {
-                    $stmt = $this->db->prepare("
-                        UPDATE location_photos 
-                        SET original_filename = ?, optimized_path = ?, thumbnail_path = ?, archive_path = ?, archive_driver = 'store_local', uploaded_by = 'STORE', sector = ? 
-                        WHERE id = ?
-                    ");
-                    $stmt->execute([$file['name'], $optPath, $thumbPath, $rawPath, $sector, $photoId]);
-                } else {
-                    $stmt = $this->db->prepare("
-                        INSERT INTO location_photos (location_code, original_filename, archive_driver, archive_path, optimized_path, thumbnail_path, uploaded_by, sector) 
-                        VALUES (?, ?, 'store_local', ?, ?, ?, 'STORE', ?)
-                    ");
-                    $stmt->execute([$loc, $file['name'], $rawPath, $optPath, $thumbPath, $sector]);
-                }
-            } elseif (!empty($result['error'])) {
-                throw new Exception("Photo processing error: " . $result['error']);
-            }
+    public function handleProductPhotoUpload($itemId, $file, $isPrimary = 1, $tag = 'General') {
+        if (!$file || !isset($file['error']) || $file['error'] !== UPLOAD_ERR_OK) {
+            return false;
         }
+
+        $result = StoreImageProcessor::processUpload($file);
+        if (empty($result['success'])) {
+            throw new Exception("Photo processing error: " . ($result['error'] ?? 'Unknown error'));
+        }
+
+        $rawPath = $result['raw'];
+        $optPath = $result['opt'];
+        $thumbPath = $result['thumb'];
+        $origName = $file['name'] ?? basename($rawPath);
+
+        // If this is set as primary, demote existing primary photos for this item
+        if ($isPrimary) {
+            $stmt = $this->db->prepare("UPDATE product_photos SET is_primary = 0 WHERE item_id = ?");
+            $stmt->execute([(int)$itemId]);
+        }
+
+        $stmt = $this->db->prepare("
+            INSERT INTO product_photos (item_id, original_filename, archive_path, optimized_path, thumbnail_path, is_primary, tag, sort_order) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+        ");
+        $stmt->execute([(int)$itemId, $origName, $rawPath, $optPath, $thumbPath, $isPrimary ? 1 : 0, $tag]);
+
+        // Touch inventory updated_at so store caches and sorting reflect the fresh photo
+        $touchStmt = $this->db->prepare("UPDATE inventory SET updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+        $touchStmt->execute([(int)$itemId]);
+
+        return [
+            'id' => $this->db->lastInsertId(),
+            'optimized_path' => $optPath,
+            'thumbnail_path' => $thumbPath
+        ];
     }
 }

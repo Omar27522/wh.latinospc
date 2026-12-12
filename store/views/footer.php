@@ -27,5 +27,10 @@
     </footer>
 
     <?php require __DIR__ . '/product_modal.php'; ?>
+    <?php require __DIR__ . '/mini_cart_drawer.php'; ?>
+    <?php require __DIR__ . '/image_zoom_modal.php'; ?>
+    <?php if (Tender::isTenderMode()): ?>
+        <?php require __DIR__ . '/tender/photo_studio_modal.php'; ?>
+    <?php endif; ?>
 </body>
 </html>

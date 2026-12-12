@@ -3,6 +3,8 @@
 // Customer & User Account Dashboard for LatinosPC Store
 require_once __DIR__ . '/core/StoreAuth.php';
 require_once __DIR__ . '/core/Cart.php';
+require_once __DIR__ . '/core/Order.php';
+require_once __DIR__ . '/core/Inventory.php';
 
 StoreAuth::initSession();
 
@@ -22,6 +24,9 @@ $cart = new Cart();
 $cartCount = $cart->getCount();
 $pageTitle = 'My Account';
 $activeCategory = 'account';
+
+$orderModel = new Order();
+$userOrders = $orderModel->getUserOrders((int)$user['id']);
 
 $msg = null;
 $msgType = 'success';
@@ -205,6 +210,59 @@ require __DIR__ . '/views/header.php';
                 </div>
             </div>
         </div>
+    </div>
+
+    <!-- Section 3: Hardware Acquisition & Order History -->
+    <div class="account-card" style="margin-top: 1.5rem;">
+        <div class="account-card-title" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>📦 Hardware Acquisition History (<?= count($userOrders) ?>)</span>
+            <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);">Instant Dispatch Tracking</span>
+        </div>
+
+        <?php if (empty($userOrders)): ?>
+            <div style="text-align: center; padding: 2.5rem 1rem; color: var(--text-muted);">
+                <span style="font-size: 2.5rem; display: block; margin-bottom: 0.5rem;">🛍️</span>
+                <strong>No acquisitions placed yet.</strong>
+                <p style="margin: 0.35rem 0 1rem; font-size: 0.85rem;">Hardware you purchase will appear here with invoices and dispatch receipts.</p>
+                <a href="index.php" class="auth-submit-btn" style="display: inline-block; width: auto; padding: 0.5rem 1.25rem; text-decoration: none;">
+                    Explore Available Hardware
+                </a>
+            </div>
+        <?php else: ?>
+            <div class="account-orders-list">
+                <?php foreach ($userOrders as $ord): ?>
+                    <div class="account-order-row">
+                        <div class="account-order-header">
+                            <div>
+                                <strong class="order-ref">#<?= htmlspecialchars($ord['order_number']) ?></strong>
+                                <span class="order-date">&bull; <?= date('M j, Y, g:i a', strtotime($ord['created_at'])) ?></span>
+                            </div>
+                            <div>
+                                <span class="status-badge"><?= htmlspecialchars($ord['status']) ?></span>
+                                <strong class="order-total">$<?= number_format((float)$ord['total_amount'], 2) ?></strong>
+                            </div>
+                        </div>
+
+                        <div class="account-order-items">
+                            <?php foreach ($ord['items'] as $it): ?>
+                                <div class="order-sub-item">
+                                    <span class="sub-item-qty"><?= (int)$it['quantity'] ?>x</span>
+                                    <span class="sub-item-title"><?= htmlspecialchars($it['product_title']) ?></span>
+                                    <span class="sub-item-price">$<?= number_format((float)$it['subtotal'], 2) ?></span>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <div class="account-order-footer">
+                            <span class="order-dest">📍 <?= htmlspecialchars($ord['shipping_address']) ?></span>
+                            <a href="order_confirmation.php?order=<?= urlencode($ord['order_number']) ?>" class="order-receipt-link">
+                                View Official Receipt &rarr;
+                            </a>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 

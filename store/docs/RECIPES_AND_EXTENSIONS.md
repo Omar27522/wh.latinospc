@@ -10,13 +10,13 @@ This guide provides tested, step-by-step implementation blueprints ("recipes") f
 3. [Recipe 3: Adding Hardware Condition Grades (Grade A/B/C/Parts)](#recipe-3-adding-hardware-condition-grades-grade-abcparts)
 4. [Recipe 4: Automated Low Stock Alerts & Zero-Quantity Handling](#recipe-4-automated-low-stock-alerts--zero-quantity-handling)
 5. [Recipe 5: Registering a New Hardware Category / Sector](#recipe-5-registering-a-new-hardware-category--sector)
-6. [Recipe 6: Order Receipt & Terms-Compliant Invoice Generator](#recipe-6-order-receipt--terms-compliant-invoice-generator)
+6. [Recipe 6: Order Receipt & Terms-Compliant Invoice Generator (IMPLEMENTED)](#recipe-6-order-receipt--terms-compliant-invoice-generator-implemented)
 
 ---
 
 ## Recipe 1: Adding a Live Payment Gateway (Stripe Checkout)
 
-To replace simulated checkout with real credit card processing via **Stripe Checkout**:
+To replace the current order placement flow with real credit card processing via **Stripe Checkout**:
 
 ### Step 1: Install Stripe PHP SDK (or use direct REST API via cURL)
 If avoiding Composer, Stripe's REST API can be invoked cleanly using native PHP `curl_init()`:
@@ -66,25 +66,40 @@ class StripeGateway {
 }
 ```
 
-### Step 2: Webhook Listener for Fulfillment (`webhook_stripe.php`)
+### Step 2: Integrate into Checkout Flow
+Modify [`checkout.php`](file:///c:/Users/Laptop/Documents/wh.latinospc/store/checkout.php) to redirect to Stripe instead of directly calling `Order::createOrder()`:
+
+```php
+// In checkout.php, after terms validation:
+$stripe = new StripeGateway($stripeSecretKey);
+$session = $stripe->createCheckoutSession(
+    $items,
+    'https://latinospc.com/store/order_confirmation.php?session_id={CHECKOUT_SESSION_ID}',
+    'https://latinospc.com/store/checkout.php?cancelled=1'
+);
+header('Location: ' . $session['url']);
+exit;
+```
+
+### Step 3: Webhook Listener for Fulfillment (`webhook_stripe.php`)
 ```php
 // webhook_stripe.php
 require_once __DIR__ . '/core/db.php';
 require_once __DIR__ . '/core/Inventory.php';
+require_once __DIR__ . '/core/Order.php';
+require_once __DIR__ . '/core/StoreAuth.php';
 
 $payload = @file_get_contents('php://input');
 $event = json_decode($payload, true);
 
 if ($event && $event['type'] === 'checkout.session.completed') {
     $session = $event['data']['object'];
-    $inventory = new Inventory($db);
+    $orderModel = new Order(StoreAuth::getDb(), $db);
 
-    // Metadata contains purchased product IDs and quantities
-    if (!empty($session['metadata']['order_items'])) {
-        $orderItems = json_decode($session['metadata']['order_items'], true);
-        foreach ($orderItems as $id => $qty) {
-            $inventory->reduceQuantity($id, $qty);
-        }
+    // Create the order record and deduct inventory
+    if (!empty($session['metadata']['order_data'])) {
+        $orderData = json_decode($session['metadata']['order_data'], true);
+        $result = $orderModel->createOrder($orderData);
     }
     http_response_code(200);
     echo json_encode(['status' => 'success']);
@@ -95,10 +110,10 @@ if ($event && $event['type'] === 'checkout.session.completed') {
 
 ## Recipe 2: Order Logging & Sales Audit Trail
 
-The warehouse database already contains a `sold_items` table ready for sales recording.
+The warehouse database already contains a `sold_items` table ready for sales recording. The current checkout flow deducts inventory via [`Inventory::reduceQuantity()`](file:///c:/Users/Laptop/Documents/wh.latinospc/store/core/Inventory.php) and records orders in `store_users.db`.
 
-### Implementation:
-Hook into the checkout completion sequence in [`store/cart.php`](file:///c:/Users/Laptop/Documents/wh.latinospc/store/cart.php) to atomically record order lines:
+### Adding Sold Items Recording
+To also log to the `sold_items` table in `warehouse.db`, hook into the order creation in [`Order::createOrder()`](file:///c:/Users/Laptop/Documents/wh.latinospc/store/core/Order.php):
 
 ```php
 function logStoreSale(PDO $db, int $productId, int $quantityPurchased, float $unitPrice, string $orderRef) {
@@ -116,6 +131,8 @@ function logStoreSale(PDO $db, int $productId, int $quantityPurchased, float $un
     $stmt->execute([$quantityPurchased, $unitPrice, "Store Order #" . $orderRef, $productId]);
 }
 ```
+
+Add this call inside the `Order::createOrder()` loop, right after `$inventory->reduceQuantity()`.
 
 ---
 
@@ -144,6 +161,17 @@ $style = $gradeColors[$grade] ?? 'background: var(--primary-color); color: #fff;
 <span class="badge" style="<?= $style ?> font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; font-weight: bold;">
     <?= htmlspecialchars($grade) ?>
 </span>
+```
+
+### Step 3: Add to Tender Edit Card
+In `views/tender/product_card_tender.php`, add a dropdown:
+```html
+<select name="condition_grade" class="edit-field-sm">
+    <option value="Grade A" <?= ($p['condition_grade'] ?? '') === 'Grade A' ? 'selected' : '' ?>>Grade A</option>
+    <option value="Grade B" <?= ($p['condition_grade'] ?? '') === 'Grade B' ? 'selected' : '' ?>>Grade B</option>
+    <option value="Grade C" <?= ($p['condition_grade'] ?? '') === 'Grade C' ? 'selected' : '' ?>>Grade C</option>
+    <option value="As-Is" <?= ($p['condition_grade'] ?? '') === 'As-Is' ? 'selected' : '' ?>>As-Is</option>
+</select>
 ```
 
 ---
@@ -175,7 +203,7 @@ In `views/product_card.php`:
         Sold Out
     </button>
 <?php else: ?>
-    <button type="submit" class="buy-btn">Acquire</button>
+    <button type="submit" class="buy-btn">🛒 Add to Cart</button>
 <?php endif; ?>
 ```
 
@@ -194,57 +222,33 @@ To add a new category (e.g. `'Networking'` or `'Audio'`):
 2. **Update Global Header Filter (`store/views/header.php`)**:
    Add the link to the navigation bar:
    ```html
-   <a href="category.php?sec=Networking" class="nav-item <?= ($activeCategory === 'Networking') ? 'active' : '' ?>">Networking</a>
+   <a href="category.php?cat=networking" class="<?= $activeCategory === 'networking' ? 'active' : '' ?>">Networking</a>
    ```
 
 3. **Update Category Dropdowns**:
-   In `store/views/add_item.php`, `store/views/product_card.php`, and `store/views/warehouse_modal.php`, add:
+   In `store/views/tender/add_item_tender.php`, `store/views/tender/product_card_tender.php`, and `store/assets/js/warehouse_drawer.js`, add:
    ```html
-   <option value="Networking">Category: Networking</option>
+   <option value="Networking">Networking</option>
    ```
+
+4. **Update Warehouse Drawer Sector Filters**:
+   In `store/views/tender/warehouse_drawer.php`, add a filter pill button for the new sector.
 
 ---
 
-## Recipe 6: Order Receipt & Terms-Compliant Invoice Generator
+## Recipe 6: Order Receipt & Terms-Compliant Invoice Generator (IMPLEMENTED)
 
-To create a printable order confirmation honoring the legal requirements from [`store/terms.php`](file:///c:/Users/Laptop/Documents/wh.latinospc/store/terms.php):
+> [!NOTE]
+> **This recipe is now fully implemented.** The printable order confirmation page is live at [`store/order_confirmation.php`](file:///c:/Users/Laptop/Documents/wh.latinospc/store/order_confirmation.php).
 
-```php
-// views/receipt.php
-function renderReceipt($orderNumber, array $items, float $subtotal, $customerInfo) {
-    ?>
-    <div class="receipt-box" style="max-width: 600px; margin: 2rem auto; font-family: 'Inter', sans-serif; border: 1px solid #ddd; padding: 2rem; border-radius: 8px;">
-        <h2 style="margin-top:0;">LatinosPC Hardware Clearance</h2>
-        <p><strong>Order #:</strong> <?= htmlspecialchars($orderNumber) ?><br>
-           <strong>Date:</strong> <?= date('F j, Y, g:i a') ?></p>
-        
-        <table style="width: 100%; border-collapse: collapse; margin: 1.5rem 0;">
-            <thead>
-                <tr style="border-bottom: 2px solid #333;">
-                    <th style="text-align: left; padding: 8px;">Item</th>
-                    <th style="text-align: center; padding: 8px;">Qty</th>
-                    <th style="text-align: right; padding: 8px;">Price</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($items as $item): ?>
-                <tr style="border-bottom: 1px solid #eee;">
-                    <td style="padding: 8px;"><?= htmlspecialchars($item['title']) ?></td>
-                    <td style="text-align: center; padding: 8px;"><?= (int)$item['quantity'] ?></td>
-                    <td style="text-align: right; padding: 8px;">$<?= number_format($item['price'], 2) ?></td>
-                </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
+The implementation includes:
+- Post-checkout redirect to `order_confirmation.php?order=[LPC-YYYY-XXXXX]`.
+- Full confirmation banner with customer name and order reference.
+- Metadata grid: order number, date, status, total.
+- Itemized receipt table with thumbnails, titles, quantities, and prices.
+- Delivery address display.
+- "All-Sales-Final" terms compliance notice.
+- "🖨️ Print Receipt" button with `@media print` CSS optimization.
+- Order data powered by [`Order::getOrderByNumber()`](file:///c:/Users/Laptop/Documents/wh.latinospc/store/core/Order.php).
 
-        <div style="text-align: right; font-size: 1.2rem; font-weight: bold; margin-bottom: 1.5rem;">
-            Total: $<?= number_format($subtotal, 2) ?> USD
-        </div>
-
-        <div style="background: #f8fafc; border-left: 4px solid #ef4444; padding: 12px; font-size: 0.8rem; color: #475569;">
-            <strong>ALL SALES ARE FINAL:</strong> Items are sold strictly as-is, where-is, with no warranties, returns, or refunds pursuant to the <a href="terms.php" target="_blank">LatinosPC Terms of Sale</a>.
-        </div>
-    </div>
-    <?php
-}
-```
+For customizing the receipt layout, modify [`order_confirmation.php`](file:///c:/Users/Laptop/Documents/wh.latinospc/store/order_confirmation.php) and the `.confirmation-*` CSS classes in [`components.css`](file:///c:/Users/Laptop/Documents/wh.latinospc/store/assets/css/components.css).

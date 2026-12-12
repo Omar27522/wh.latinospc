@@ -100,8 +100,8 @@ class StoreImageProcessor {
         $optFullPath = $dir . DIRECTORY_SEPARATOR . $optFilename;
         $thumbFullPath = $dir . DIRECTORY_SEPARATOR . $thumbFilename;
 
-        $optSuccess = self::resizeAndSaveWebP($sourcePath, $optFullPath, 1200, 85, false);
-        $thumbSuccess = self::resizeAndSaveWebP($sourcePath, $thumbFullPath, 250, 80, true);
+        $optSuccess = self::resizeAndSaveWebP($sourcePath, $optFullPath, 1800, 88, false);
+        $thumbSuccess = self::resizeAndSaveWebP($sourcePath, $thumbFullPath, 280, 82, true);
 
         $optRelative = $optSuccess ? ('images/store/' . $optFilename) : $rawRelative;
         $thumbRelative = $thumbSuccess ? ('images/store/' . $thumbFilename) : $optRelative;

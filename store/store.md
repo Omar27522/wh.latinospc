@@ -63,9 +63,9 @@ Future developers and AI agents should implement enhancements according to these
 ├────────────────────────────────────────────────────────┤
 │  Phase 2: Live Filter, Search & Sorting Experience     │
 ├────────────────────────────────────────────────────────┤
-│  Phase 3: Conversion, Mini-Cart & Frictionless Flow    │
+│  Phase 3: Conversion & Mini-Cart Flow [COMPLETED]      │
 ├────────────────────────────────────────────────────────┤
-│  Phase 4: Warehouse Operator Power Tools [IN PROGRESS] │
+│  Phase 4: Warehouse Operator Power Tools [COMPLETED]   │
 ├────────────────────────────────────────────────────────┤
 │  Phase 5: Automated Payments & Multi-Channel Sync      │
 └────────────────────────────────────────────────────────┘
@@ -113,24 +113,39 @@ Future developers and AI agents should implement enhancements according to these
 
 ---
 
-### Phase 3: Conversion, Mini-Cart & Frictionless Flow
+### Phase 3: Conversion, Mini-Cart & Frictionless Flow (COMPLETED)
 *Objective: Maximize cart engagement and eliminate friction during item acquisition.*
 
-- [ ] **3.1 Slide-Out Mini-Cart Drawer**:
-  - Clicking the cart icon opens a smooth slide-out drawer on the right side without requiring a full page redirect to `cart.php`.
+- [x] **3.1 Slide-Out Mini-Cart Drawer**:
+  - Clicking the cart icon opens a smooth slide-out drawer (`views/mini_cart_drawer.php`) on the right side without requiring a full page redirect to `cart.php`.
   - Allows quick quantity adjustments (`+`, `-`, remove) with immediate subtotal re-calculation.
-- [ ] **3.2 Stock Scarcity Indicators**:
-  - Display subtle urgency badges when stock is limited (e.g. `🔥 Only 1 remaining in warehouse` for single-unit items).
-- [ ] **3.3 Direct Terms Acceptance Checkbox**:
+- [x] **3.2 Stock Scarcity Indicators**:
+  - Display subtle urgency badges when stock is limited (e.g. `🔥 Only 1 unit left` for low-stock items on product cards and in product modal).
+- [x] **3.3 Direct Terms Acceptance Checkbox**:
   - Embed an inline compliance checkbox directly at checkout:
     `[x] I agree to the All-Sales-Final As-Is Terms of Sale.`
-  - Direct link opens [`terms.php`](file:///c:/Users/Laptop/Documents/wh.latinospc/store/terms.php) in a clean modal overlay without losing cart state.
-- [ ] **3.4 Instant Order Confirmation & Printable Receipt**:
-  - Display an order summary modal post-checkout with a one-click "Print Invoice / Receipt" button complying with UCC commercial sales rules.
+  - Direct link opens clean terms modal overlay without losing checkout form state.
+- [x] **3.4 Instant Order Confirmation & Printable Receipt**:
+  - Post-checkout confirmation page (`order_confirmation.php`) with one-click "🖨️ Print Receipt" button complying with UCC commercial sales rules.
+  - Full order model (`core/Order.php`) with atomic order creation, inventory deduction, and order history retrieval.
+- [x] **3.5 High-Resolution Hardware Inspection & Multi-Angle Zoom Preview**:
+  - Interactive click on `.img-zoom-badge` opens dedicated hardware inspection lightbox (`views/image_zoom_modal.php`).
+  - Multi-angle gallery cycling, smooth pan-and-zoom magnification up to 350%, and mouse-wheel / drag / touch / keyboard controls.
+- [x] **3.6 Express & Guest Checkout with Account Registration**:
+  - Streamlined checkout page (`checkout.php`) supporting both Buy-Now (single item) and full cart checkout flows.
+  - Guest shoppers can optionally create an account during checkout without interrupting the order flow.
+  - Logged-in customers get pre-filled contact and delivery details from their profile, with an option to save updates.
+- [x] **3.7 Full Customer Account System**:
+  - Centralized auth service (`core/StoreAuth.php`) supporting 3 roles: Guest, Customer, Tender.
+  - Isolated database (`data/db/store_users.db`) fully decoupled from warehouse staff tables.
+  - Customer login (`login.php`), self-registration (`register.php`), and Account Dashboard (`account.php`) with profile management, address book, order history, and password changes.
+  - Universal logout (`logout.php`) handling both Customer and Tender session teardown.
+- [x] **3.8 Product Detail Modal**:
+  - Full-specs product modal (`views/product_modal.php`) with hardware manifest, parsed spec chips, condition notes, terms disclosure, and "Add to Cart" / "Acquire Now" actions.
 
 ---
 
-### Phase 4: Warehouse Operator Power Tools (Tender Mode)
+### Phase 4: Warehouse Operator Power Tools — Tender Mode (COMPLETED)
 *Objective: Empower warehouse staff to list and manage inventory with maximum speed.*
 
 - [x] **4.0 Tender Role Separation**:
@@ -144,14 +159,25 @@ Future developers and AI agents should implement enhancements according to these
   - Centralized authentication service `core/StoreAuth.php` and universal logout `store/logout.php`.
 - [x] **4.2 Slide-Out Warehouse Stock Drawer**:
   - Built `views/tender/warehouse_drawer.php` with sector filtering, search, and one-click publishing.
+  - Companion JS module `assets/js/warehouse_drawer.js` with debounced search, dynamic card rendering, and inline customize/post workflow.
 - [x] **4.3 Modular Inline Product Card Editor**:
   - Built `views/tender/product_card_tender.php` with non-overlapping action toolbar (Unpost & Delete).
-- [ ] **4.3 Bulk Posting from Warehouse**:
+  - Legacy `views/product_card_edit.php` retained for backwards compatibility.
+- [x] **4.4 Multi-Angle Photo Studio Modal**:
+  - Built `views/tender/photo_studio_modal.php` — a dedicated per-product photography management modal.
+  - Mobile camera capture support (`capture="environment"`) and file upload with instant preview.
+  - Gallery grid with set-as-primary, delete, and tag management for uploaded product photos.
+  - AJAX photo operations via `tender_action.php` endpoints: `upload_product_photo`, `set_primary_photo`, `delete_product_photo`, `get_product_photos`.
+- [x] **4.5 Product Photos Table (Item-First Photography)**:
+  - Dedicated `product_photos` table with multi-angle support, primary flag, tag metadata, and sort order.
+  - Self-healing schema migration in `Inventory::ensureSchema()`.
+  - Replaced location-code-based photo joins with `product_photos`-first resolution (falls back to `location_photos`).
+- [ ] **4.6 Bulk Posting from Warehouse**:
   - Enable multi-select checkboxes inside the Warehouse Stock drawer modal.
   - Allow posting multiple units simultaneously with a shared sector or markup rule.
-- [ ] **4.4 One-Click Specs Auto-Formatter**:
+- [ ] **4.7 One-Click Specs Auto-Formatter**:
   - Automatically parse incoming raw warehouse intake strings and structure them into clean key-value pairs (CPU, RAM, Storage, Screen Size).
-- [ ] **4.5 Drag-and-Drop Photo Uploader**:
+- [ ] **4.8 Drag-and-Drop Photo Uploader**:
   - Allow dragging an image file directly onto any product card in edit mode for instant upload and WebP optimization.
 
 ---
@@ -168,6 +194,80 @@ Future developers and AI agents should implement enhancements according to these
   - Send email, Slack, or Discord webhooks when an item is purchased or depleted to alert warehouse technicians for order packing.
 - [ ] **5.4 Multi-Channel Marketplace Export**:
   - Provide a one-click CSV / JSON export of live store inventory formatted for eBay or Facebook Marketplace bulk listings.
+
+---
+
+## 📂 Complete File Map
+
+```
+store/
+├── index.php                   # Storefront catalog home (hero + product grid)
+├── category.php                # Category-filtered catalog (?cat=laptops, desktops, servers, parts)
+├── cart.php                    # Session-backed shopping cart with quantity controls
+├── checkout.php                # Express & Guest checkout (Buy-Now + Cart, order placement)
+├── order_confirmation.php      # Post-checkout receipt with printable UCC-compliant confirmation
+├── login.php                   # Customer shopper login page
+├── register.php                # Customer self-registration page
+├── account.php                 # Customer dashboard (profile, addresses, order history, password)
+├── logout.php                  # Universal logout (Customer + Tender session teardown)
+├── tender_login.php            # Dedicated Tender (staff) login portal with rate-limiting
+├── tender_action.php           # Central REST/AJAX controller for all Tender operations
+├── admin_action.php            # Backwards-compatible forwarder → tender_action.php
+├── terms.php                   # Legal "All-Sales-Final" terms of sale & warranty disclaimers
+├── .htaccess                   # Apache rewrite rules and security headers
+├── favicon.ico                 # Site favicon
+│
+├── core/                       # Modular Business Logic Layer
+│   ├── db.php                  # Warehouse DB connection (Database::warehouse() or PDO fallback)
+│   ├── Inventory.php           # Catalog queries, warehouse posting, stock deduction, photo management
+│   ├── Cart.php                # Session-based cart (add, update, remove, clear, hydrate)
+│   ├── Order.php               # Order creation, inventory deduction, order history retrieval
+│   ├── StoreAuth.php           # Central auth service (Guest/Customer/Tender), store_users.db
+│   ├── Tender.php              # Tender role detection, preview toggle, session guards
+│   ├── StoreImageProcessor.php # Dual-tier WebP optimization & square thumbnail generator
+│   └── UI.php                  # Template helpers (escaping, currency, badges, spec parsing)
+│
+├── views/                      # Clean, Focused View Partials
+│   ├── header.php              # Global navbar (logo, categories, cart badge, auth nav, theme toggle)
+│   ├── footer.php              # Global footer with legal links
+│   ├── product_card.php        # Customer card (delegates to tender card if Tender active)
+│   ├── product_card_edit.php   # Legacy inline product editor (backwards compatibility)
+│   ├── product_modal.php       # Full-specs detail modal with zoom, terms, and actions
+│   ├── image_zoom_modal.php    # High-res multi-angle pan-and-zoom lightbox (up to 350%)
+│   ├── mini_cart_drawer.php    # Slide-out cart drawer with live quantity controls
+│   ├── add_item.php            # Wrapper → views/tender/add_item_tender.php
+│   ├── warehouse_modal.php     # Wrapper → views/tender/warehouse_drawer.php
+│   └── tender/                 # Dedicated Privileged Tender Views
+│       ├── tender_bar.php      # Sticky staff toolbar (identity, stock count, preview, sign out)
+│       ├── product_card_tender.php  # Inline card editor with Unpost & Delete toolbar
+│       ├── add_item_tender.php      # Manual custom item intake card with photo upload
+│       ├── warehouse_drawer.php     # Slide-over warehouse stock publishing drawer
+│       └── photo_studio_modal.php   # Per-product photo gallery manager (camera + upload)
+│
+├── assets/                     # Static Presentation Assets
+│   ├── css/
+│   │   ├── theme.css           # Design tokens: colors, surfaces, typography, elevation (light + dark)
+│   │   ├── store.css           # Grid layouts, hero section, header & footer styles
+│   │   └── components.css      # Cards, modals, tender bar, drawers, badges, buttons, forms
+│   ├── js/
+│   │   ├── store.js            # Core client: theme toggle, cart drawer, modals, zoom, checkout
+│   │   └── warehouse_drawer.js # Warehouse drawer: search, filter, card render, post/customize
+│   └── fonts/
+│       └── font.ttf            # LatinosPC manuscript brand font
+│
+├── images/
+│   ├── placeholder.svg         # Zero-dependency SVG fallback image
+│   ├── sample/                 # Sample product imagery
+│   └── store/                  # Vault for uploaded WebP product photography
+│
+└── docs/                       # Technical Reference Documentation
+    ├── AGENT_HANDOVER.md       # AI agent survival guide & 6 Golden Rules
+    ├── ARCHITECTURE.md         # System architecture, databases, image pipeline, API contracts
+    ├── COMPONENTS_GUIDE.md     # Frontend design tokens, view components, JS handlers
+    ├── DATABASE_REFERENCE.md   # Full schema definitions, PRAGMA rules, SQL cookbook
+    ├── RECIPES_AND_EXTENSIONS.md # Step-by-step blueprints for payments, auditing, grading
+    └── TESTING_AND_VERIFICATION.md # Headless test suites & pre-completion QA checklists
+```
 
 ---
 

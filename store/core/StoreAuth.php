@@ -99,6 +99,38 @@ class StoreAuth {
                 attempt_count INTEGER DEFAULT 1,
                 last_attempt_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
+
+            CREATE TABLE IF NOT EXISTS orders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_number TEXT UNIQUE NOT NULL,
+                user_id INTEGER DEFAULT NULL,
+                is_guest INTEGER DEFAULT 0,
+                customer_name TEXT NOT NULL,
+                email TEXT NOT NULL,
+                phone TEXT DEFAULT '',
+                shipping_address TEXT NOT NULL,
+                total_amount REAL NOT NULL,
+                status TEXT NOT NULL DEFAULT 'Confirmed',
+                notes TEXT DEFAULT '',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS order_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER NOT NULL,
+                product_id INTEGER NOT NULL,
+                product_title TEXT NOT NULL,
+                price REAL NOT NULL,
+                quantity INTEGER NOT NULL,
+                subtotal REAL NOT NULL,
+                image_path TEXT DEFAULT '',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+            CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
         ");
 
         // Seed default accounts if database is empty
@@ -356,6 +388,14 @@ class StoreAuth {
             $stmt->execute([$curr['username']]);
         }
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Check if visitor is authenticated (as Customer, Tender, or Admin)
+     */
+    public static function isLoggedIn(): bool {
+        self::initSession();
+        return !empty($_SESSION['username']);
     }
 
     /**

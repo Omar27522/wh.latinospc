@@ -25,7 +25,12 @@ $summary = $details['summary'] ?? $p['description'];
             <source media='(max-width: 768px)' srcset='<?= htmlspecialchars($p['thumb']) ?>'>
             <img src='<?= htmlspecialchars($p['image']) ?>' alt='<?= htmlspecialchars($p['title']) ?>' class='card-img' width='600' height='600' loading='lazy' onerror="this.onerror=null; this.src='images/placeholder.svg';">
         </picture>
-        <span class="img-zoom-badge">🔍 Zoom</span>
+        <button type="button" class="img-zoom-badge" onclick="openImageZoom(event, <?= (int)$p['id'] ?>)" title="Inspect high-resolution hardware photos">🔍 Zoom</button>
+        <?php if (!empty($p['quantity']) && (int)$p['quantity'] > 0 && (int)$p['quantity'] <= 3): ?>
+            <span class="card-scarcity-badge" title="Limited warehouse inventory remaining">
+                🔥 Only <?= (int)$p['quantity'] === 1 ? '1 unit left' : (int)$p['quantity'] . ' units left' ?>
+            </span>
+        <?php endif; ?>
     </figure>
 
     <header>
@@ -54,10 +59,11 @@ $summary = $details['summary'] ?? $p['description'];
 
     <footer class='card-footer'>
         <div class='price'><span>$</span><?= number_format((float)$p['price'], 2) ?></div>
-        <form method='POST' action='cart.php' style='margin:0;'>
+        <form method='POST' action='cart.php' class='add-to-cart-form' style='margin:0;'>
             <input type='hidden' name='action' value='add'>
             <input type='hidden' name='product_id' value='<?= htmlspecialchars($p['id']) ?>'>
-            <button type='submit' class='buy-btn'>Acquire</button>
+            <input type='hidden' name='return_to' value='<?= htmlspecialchars($_SERVER['REQUEST_URI'] ?? 'category.php?cat=laptops') ?>'>
+            <button type='submit' class='buy-btn' title='Add to Shopping Cart'>🛒 Add to Cart</button>
         </form>
     </footer>
 

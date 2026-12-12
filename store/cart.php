@@ -5,81 +5,131 @@ require_once __DIR__ . '/core/Inventory.php';
 
 $cart = new Cart();
 
-// Handle POST actions (add to cart, update qty, remove)
+// Determine if request is AJAX
+$isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+       || (isset($_REQUEST['ajax']) && $_REQUEST['ajax'] == '1')
+       || (strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false)
+       || (isset($_GET['action']) && in_array($_GET['action'], ['get_cart', 'json']));
+
+// Handle GET AJAX fetch for cart data
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $isAjax) {
+    header('Content-Type: application/json');
+    $hydrated = $cart->getHydrated($db);
+    echo json_encode([
+        'success' => true,
+        'cart_count' => $hydrated['count'],
+        'items' => $hydrated['items'],
+        'total' => $hydrated['total'],
+        'formatted_total' => $hydrated['formatted_total']
+    ]);
+    exit;
+}
+
+// Handle POST actions (add to cart, update qty, remove, clear, checkout)
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
     $action = $_POST['action'];
     $product_id = (int)($_POST['product_id'] ?? 0);
     
-    if ($action === 'add' && $product_id > 0) {
-        $cart->add($product_id);
+    if ($action === 'add') {
+        $quantity = max(1, (int)($_POST['quantity'] ?? 1));
+        if ($product_id > 0) {
+            $cart->add($product_id, $quantity);
+            if ($isAjax) {
+                header('Content-Type: application/json');
+                $hydrated = $cart->getHydrated($db);
+                echo json_encode([
+                    'success' => true,
+                    'message' => 'Item added to cart!',
+                    'product_id' => $product_id,
+                    'cart_count' => $hydrated['count'],
+                    'items' => $hydrated['items'],
+                    'total' => $hydrated['total'],
+                    'formatted_total' => $hydrated['formatted_total']
+                ]);
+                exit;
+            }
+        } else {
+            if ($isAjax) {
+                header('Content-Type: application/json');
+                echo json_encode([
+                    'success' => false,
+                    'error' => 'Invalid product ID'
+                ]);
+                exit;
+            }
+        }
+
+        // Non-AJAX fallback: return to referring catalog page
+        $returnTo = !empty($_POST['return_to']) ? $_POST['return_to'] : ($_SERVER['HTTP_REFERER'] ?? 'category.php?cat=laptops');
+        header('Location: ' . $returnTo);
+        exit;
     } elseif ($action === 'update' && $product_id > 0) {
         $qty = (int)($_POST['quantity'] ?? 1);
         $cart->update($product_id, $qty);
+        if ($isAjax) {
+            header('Content-Type: application/json');
+            $hydrated = $cart->getHydrated($db);
+            echo json_encode([
+                'success' => true,
+                'message' => 'Quantity updated',
+                'product_id' => $product_id,
+                'cart_count' => $hydrated['count'],
+                'items' => $hydrated['items'],
+                'total' => $hydrated['total'],
+                'formatted_total' => $hydrated['formatted_total']
+            ]);
+            exit;
+        }
     } elseif ($action === 'remove' && $product_id > 0) {
         $cart->remove($product_id);
-    } elseif ($action === 'checkout') {
-        require_once __DIR__ . '/core/Inventory.php';
-        $inventory = new Inventory($db);
-        $cartItems = $cart->getItems();
-        foreach ($cartItems as $pid => $qty) {
-            $inventory->reduceQuantity($pid, $qty);
+        if ($isAjax) {
+            header('Content-Type: application/json');
+            $hydrated = $cart->getHydrated($db);
+            echo json_encode([
+                'success' => true,
+                'message' => 'Item removed',
+                'product_id' => $product_id,
+                'cart_count' => $hydrated['count'],
+                'items' => $hydrated['items'],
+                'total' => $hydrated['total'],
+                'formatted_total' => $hydrated['formatted_total']
+            ]);
+            exit;
         }
+    } elseif ($action === 'clear') {
         $cart->clear();
-        $_SESSION['checkout_success'] = true;
+        if ($isAjax) {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => true,
+                'message' => 'Cart cleared',
+                'cart_count' => 0,
+                'items' => [],
+                'total' => 0.0,
+                'formatted_total' => '$0.00'
+            ]);
+            exit;
+        }
+    } elseif ($action === 'checkout') {
+        header('Location: checkout.php');
+        exit;
     }
     
     header('Location: cart.php');
     exit;
 }
 
-$cartItems = $cart->getItems();
+$hydrated = $cart->getHydrated($db);
+$hydratedItems = $hydrated['items'];
+$total = $hydrated['total'];
 
-// Hydrate cart items from DB
-$hydratedItems = [];
-$total = 0;
-
-if (!empty($cartItems)) {
-    $ids = array_keys($cartItems);
-    $placeholders = str_repeat('?,', count($ids) - 1) . '?';
-    
-    $stmt = $db->prepare("
-        SELECT 
-            i.id,
-            i.brand || ' ' || i.model as title,
-            i.price,
-            p.optimized_path as image
-        FROM inventory i
-        LEFT JOIN location_photos p ON i.location_code = p.location_code
-        WHERE i.id IN ($placeholders)
-        GROUP BY i.id
-    ");
-    $stmt->execute($ids);
-    $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    foreach ($products as $p) {
-        $qty = $cartItems[$p['id']];
-        $subtotal = $p['price'] * $qty;
-        $total += $subtotal;
-        
-        $imagePath = Inventory::resolveImagePath($p['image'] ?? '');
-        
-        $hydratedItems[] = [
-            'id' => $p['id'],
-            'title' => $p['title'] ?: 'Unknown Product',
-            'price' => $p['price'],
-            'qty' => $qty,
-            'subtotal' => $subtotal,
-            'image' => $imagePath
-        ];
-    }
-}
 
 $pageTitle = 'Your Cart';
 require __DIR__ . '/views/header.php';
 ?>
 
 <div class="cart-container">
-    <h2 style="font-size: 2rem; color: var(--primary-dark); margin-bottom: 2rem; font-family: 'Orbitron', sans-serif;">Your Cart</h2>
+    <h2 style="font-size: 2rem; color: var(--text-color); margin-bottom: 2rem; font-family: 'Orbitron', sans-serif;">Your Cart</h2>
     
     <?php if (isset($_SESSION['checkout_success'])): ?>
         <?php unset($_SESSION['checkout_success']); ?>
@@ -128,10 +178,11 @@ require __DIR__ . '/views/header.php';
             Total: $<?= number_format($total, 2) ?>
         </div>
         
-        <form method="POST" style="margin:0;">
-            <input type="hidden" name="action" value="checkout">
-            <button type="submit" class="checkout-btn">Proceed to Checkout</button>
-        </form>
+        <div style="margin-top: 1.5rem;">
+            <a href="checkout.php" class="checkout-btn" style="text-decoration: none; text-align: center; display: block; box-sizing: border-box;">
+                Proceed to Checkout &rarr;
+            </a>
+        </div>
     <?php endif; ?>
 </div>
 

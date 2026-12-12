@@ -2,7 +2,7 @@
 // views/product_modal.php
 // Full Hardware Specifications & Condition Details Modal
 ?>
-<div id="productDetailsModal" class="product-details-modal" style="display: none;" aria-hidden="true" role="dialog" aria-labelledby="pdmTitle">
+<div id="productDetailsModal" class="product-details-modal" style="display: none;" inert role="dialog" aria-labelledby="pdmTitle">
     <div class="product-details-backdrop" onclick="closeProductModal()"></div>
     <div class="product-details-dialog" role="document">
         <header class="pdm-header">
@@ -16,8 +16,12 @@
         <div class="pdm-body">
             <!-- Hero Row: Product Photography & Primary Buy Box -->
             <div class="pdm-hero">
-                <div class="pdm-img-wrapper">
-                    <img id="pdmImage" src="" alt="Product Photo" class="pdm-image" onerror="this.onerror=null; this.src='images/placeholder.svg';">
+                <div class="pdm-gallery-container">
+                    <div class="pdm-img-wrapper" style="position: relative; cursor: pointer;" onclick="openImageZoomFromModal(event)" title="Click to inspect photo in high resolution">
+                        <img id="pdmImage" src="" alt="Product Photo" class="pdm-image" onerror="this.onerror=null; this.src='images/placeholder.svg';">
+                        <button type="button" class="img-zoom-badge modal-zoom-badge" title="Inspect high-resolution photo">🔍 Zoom</button>
+                    </div>
+                    <div id="pdmGalleryStrip" class="pdm-gallery-strip" style="display: none;"></div>
                 </div>
                 <div class="pdm-info">
                     <h2 id="pdmTitle" class="pdm-title"></h2>
@@ -31,11 +35,19 @@
 
                     <p id="pdmSummary" class="pdm-summary"></p>
 
-                    <form method="POST" action="cart.php" class="pdm-buy-form">
-                        <input type="hidden" name="action" value="add">
-                        <input type="hidden" name="product_id" id="pdmProductId" value="">
-                        <button type="submit" class="buy-btn pdm-buy-btn">Acquire Hardware</button>
-                    </form>
+                    <div class="pdm-action-row" style="display: flex; gap: 0.6rem; margin-top: 1rem; flex-wrap: wrap;">
+                        <a href="#" id="pdmInstantBuyBtn" class="buy-btn pdm-buy-btn" style="flex: 1.2; text-align: center; text-decoration: none; justify-content: center; background: #0284c7;">
+                            ⚡ Instant Acquire
+                        </a>
+                        <form method="POST" action="cart.php" class="pdm-buy-form add-to-cart-form" style="margin: 0; flex: 1;">
+                            <input type="hidden" name="action" value="add">
+                            <input type="hidden" name="product_id" id="pdmProductId" value="">
+                            <input type="hidden" name="return_to" value="<?= htmlspecialchars($_SERVER['REQUEST_URI'] ?? 'category.php?cat=laptops') ?>">
+                            <button type="submit" class="buy-btn" style="width: 100%; justify-content: center; background: rgba(255,255,255,0.06); border: 1px solid var(--card-border); color: var(--text-color);">
+                                🛒 Add to Cart
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
 
@@ -73,11 +85,17 @@
 
         <footer class="pdm-footer">
             <button type="button" class="wh-btn-secondary" onclick="closeProductModal()">Close</button>
-            <form method="POST" action="cart.php" style="margin:0;">
+            <form method="POST" action="cart.php" class="add-to-cart-form" style="margin:0;">
                 <input type="hidden" name="action" value="add">
                 <input type="hidden" name="product_id" id="pdmFooterProductId" value="">
-                <button type="submit" class="buy-btn">Acquire Item</button>
+                <input type="hidden" name="return_to" value="<?= htmlspecialchars($_SERVER['REQUEST_URI'] ?? 'category.php?cat=laptops') ?>">
+                <button type="submit" class="buy-btn" style="background: rgba(255,255,255,0.06); border: 1px solid var(--card-border); color: var(--text-color);">
+                    🛒 Add to Cart
+                </button>
             </form>
+            <a href="#" id="pdmFooterInstantBuyBtn" class="buy-btn" style="text-decoration:none; background: #0284c7;">
+                ⚡ Instant Acquire
+            </a>
         </footer>
     </div>
 </div>

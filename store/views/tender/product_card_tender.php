@@ -44,16 +44,21 @@
         <input type='hidden' name='id' value='<?= htmlspecialchars($p['id']) ?>'>
 
         <figure class='img-wrapper'>
-            <img src='<?= htmlspecialchars($p['image']) ?>' class='card-img' loading='lazy' onerror="this.onerror=null; this.src='images/placeholder.svg';">
+            <img src='<?= htmlspecialchars($p['image']) ?>' id="tenderCardImg-<?= (int)$p['id'] ?>" class='card-img' loading='lazy' onerror="this.onerror=null; this.src='images/placeholder.svg';" onclick="openPhotoStudio(<?= (int)$p['id'] ?>)" style="cursor: pointer;" title="Click to open Photo Studio">
             <figcaption>
-                <label class="edit-photo-label">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="currentColor" viewBox="0 0 16 16">
-                      <path d="M10.5 8.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/>
-                      <path d="M2 4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-1.172a2 2 0 0 1-1.414-.586l-.828-.828A2 2 0 0 0 9.172 2H6.828a2 2 0 0 0-1.414.586l-.828.828A2 2 0 0 1 3.172 4H2zm.5 2a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1zm9 2.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z"/>
-                    </svg>
-                    Update Photo
-                    <input type='file' name='photo' accept='image/*' style='display:none;' onchange='previewImage(this)'>
-                </label>
+                <div class="tender-photo-actions">
+                    <button type="button" class="studio-trigger-btn" onclick="openPhotoStudio(<?= (int)$p['id'] ?>)" title="Manage multi-angle photo gallery &amp; mobile camera capture">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="currentColor" viewBox="0 0 16 16">
+                          <path d="M10.5 8.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/>
+                          <path d="M2 4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-1.172a2 2 0 0 1-1.414-.586l-.828-.828A2 2 0 0 0 9.172 2H6.828a2 2 0 0 0-1.414.586l-.828.828A2 2 0 0 1 3.172 4H2zm.5 2a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1zm9 2.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z"/>
+                        </svg>
+                        <span>Photos (<strong id="tenderPhotoCount-<?= (int)$p['id'] ?>"><?= count($p['photos'] ?? []) ?></strong>)</span>
+                    </button>
+                    <label class="edit-photo-label" title="Select a file to stage with Save button">
+                        Quick Replace
+                        <input type='file' name='photo' accept='image/*' style='display:none;' onchange='previewImage(this)'>
+                    </label>
+                </div>
             </figcaption>
         </figure>
 
