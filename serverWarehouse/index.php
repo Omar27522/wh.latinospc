@@ -86,6 +86,16 @@ if (!Company::isSetupComplete()) {
                 <p>Hardware inventory tracking, thermal printing, and barcode label generator.</p>
                 <div class="badge badge-labels">Module Active</div>
             </a>
+
+            <!-- STOREFRONT MODULE -->
+            <a href="store/index.php" class="module-card module-card-wide">
+                <div class="icon-box">🏪</div>
+                <div class="module-card-content">
+                    <h2>Online Storefront</h2>
+                    <p>Public hardware clearance catalog, live inventory publishing, pricing management, and customer checkout.</p>
+                </div>
+                <div class="badge badge-store">Module Active</div>
+            </a>
         </div>
 
         <header class="portal-header">
@@ -99,9 +109,9 @@ if (!Company::isSetupComplete()) {
                 Whether you're operating the <strong>Tech Center</strong> for precise hardware diagnostics, test yield
                 auditing, and live parts inventory tracking; leveraging the <strong>Orders Module</strong> for
                 AI-powered intake digitization, physical warehouse logistics, and real-time CRM synchronization;
-                generating thermal barcodes and hardware tracking tags in the <strong>Labels Module</strong>; or
+                generating thermal barcodes and hardware tracking tags in the <strong>Labels Module</strong>;
                 driving growth in the <strong>Marketing Hub</strong> via automated lead generation, campaign tracking,
-                and performance analytics—this integrated ecosystem unifies every aspect of our workflow.
+                and performance analytics; or publishing refurbished inventory directly to the <strong>Online Storefront</strong>—this integrated ecosystem unifies every aspect of our workflow.
             </p>
         </header>
     </main>

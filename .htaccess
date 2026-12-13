@@ -34,7 +34,7 @@ Options -Indexes -MultiViews
 
     # Seamless root routing into serverWarehouse modules if root is DocumentRoot
     RewriteCond %{REQUEST_URI} !^/serverWarehouse/
-    RewriteRule ^(orders|tech|setup|marketing|labels|assets)/(.*)$ serverWarehouse/$1/$2 [L,QSA]
+    RewriteRule ^(orders|tech|setup|marketing|labels|assets|store)/(.*)$ serverWarehouse/$1/$2 [L,QSA]
 </IfModule>
 
 # 5. GZIP / Deflate Compression

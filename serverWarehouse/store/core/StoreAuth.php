@@ -30,11 +30,16 @@ class StoreAuth {
             return self::$db;
         }
 
-        $candidates = [
-            __DIR__ . '/../../data/db/store_users.db',
+        $candidates = [];
+        if (getenv('WH_DATA_DIR')) {
+            $candidates[] = rtrim(getenv('WH_DATA_DIR'), '/\\') . '/store_users.db';
+        }
+        $candidates = array_merge($candidates, [
+            dirname(__DIR__, 3) . '/data/db/store_users.db',
+            dirname(__DIR__, 4) . '/data/db/store_users.db',
             dirname(__DIR__, 2) . '/data/db/store_users.db',
             __DIR__ . '/../data/store_users.db'
-        ];
+        ]);
 
         $dbPath = null;
         foreach ($candidates as $cand) {
@@ -46,7 +51,7 @@ class StoreAuth {
         }
 
         if (!$dbPath) {
-            $targetDir = __DIR__ . '/../../data/db';
+            $targetDir = dirname(__DIR__, 3) . '/data/db';
             if (!is_dir($targetDir)) {
                 @mkdir($targetDir, 0755, true);
             }

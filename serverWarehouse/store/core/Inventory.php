@@ -341,13 +341,13 @@ class Inventory {
         }
 
         // 3. Fallback: serverWarehouse marketing photo bucket
-        if (file_exists(__DIR__ . '/../../serverWarehouse/marketing/' . $cleanPath)) {
-            return '../serverWarehouse/marketing/' . $cleanPath;
+        if (file_exists(__DIR__ . '/../../marketing/' . $cleanPath)) {
+            return '../marketing/' . $cleanPath;
         }
 
         // 4. Fallback: serverWarehouse orders location_photos
-        if (file_exists(__DIR__ . '/../../serverWarehouse/orders/' . $cleanPath)) {
-            return '../serverWarehouse/orders/' . $cleanPath;
+        if (file_exists(__DIR__ . '/../../orders/' . $cleanPath)) {
+            return '../orders/' . $cleanPath;
         }
 
         // 5. Default placeholder

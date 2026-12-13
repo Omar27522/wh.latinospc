@@ -190,6 +190,34 @@ body {
 .badge-orders { background: rgba(0, 86, 179, 0.18); color: #38bdf8; border: 1px solid rgba(0, 86, 179, 0.4); }
 .badge-marketing { background: rgba(8, 45, 69, 0.6); color: #daedfb; border: 1px solid rgba(218, 237, 251, 0.35); }
 .badge-tech { background: rgba(234, 179, 8, 0.15); color: #f59e0b; border: 1px solid rgba(234, 179, 8, 0.35); }
+.badge-store { background: rgba(20, 184, 166, 0.15); color: #2dd4bf; border: 1px solid rgba(45, 212, 191, 0.35); }
+
+.module-card-wide {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    text-align: left;
+    justify-content: space-between;
+    gap: 28px;
+    padding: 30px 40px;
+}
+
+.module-card-wide .icon-box {
+    margin-bottom: 0;
+    flex-shrink: 0;
+}
+
+.module-card-wide .module-card-content {
+    flex: 1;
+}
+
+.module-card-wide h2 {
+    margin-bottom: 6px;
+}
+
+.module-card-wide .badge {
+    margin-top: 0;
+    flex-shrink: 0;
+}
 
 .footer-note {
     margin-top: 40px;
@@ -218,6 +246,15 @@ body {
     .portal-header h1 { font-size: 2.5rem; }
     .portal-header p { font-size: 1rem; }
     .module-card { padding: 30px 20px; }
+    .module-card-wide {
+        flex-direction: column;
+        text-align: center;
+        gap: 0;
+        padding: 30px 20px;
+    }
+    .module-card-wide .icon-box { margin-bottom: 15px; }
+    .module-card-wide h2 { margin-bottom: 12px; }
+    .module-card-wide .badge { margin-top: 25px; }
     .icon-box { font-size: 3rem; margin-bottom: 15px; }
     body { justify-content: flex-start; }
 }

@@ -22,7 +22,7 @@ if (!Tender::isLoggedIn()) {
         echo json_encode(['success' => false, 'error' => 'Store Tender privileges required.']);
         exit;
     }
-    header('Location: ' . Tender::loginUrl('/store/'));
+    header('Location: ' . Tender::loginUrl('index.php'));
     exit;
 }
 

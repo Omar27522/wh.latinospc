@@ -1,12 +1,12 @@
 <?php
 // core/db.php
 
-$databaseClass = __DIR__ . '/../../serverWarehouse/core/Database.php';
+$databaseClass = __DIR__ . '/../../core/Database.php';
 if (file_exists($databaseClass)) {
     require_once $databaseClass;
     $db = Database::warehouse();
 } else {
-    $dbPath = __DIR__ . '/../../data/db/warehouse.db';
+    $dbPath = dirname(__DIR__, 3) . '/data/db/warehouse.db';
     try {
         $db = new PDO("sqlite:" . $dbPath);
         $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
